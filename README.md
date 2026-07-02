@@ -89,6 +89,104 @@ The bot uses `transport.opendata.ch` to estimate public transport time to Züric
 python wgzimmer_bot.py --once --debug
 ```
 
+## Activate the bot with GitHub Actions
+
+GitHub Actions can run the bot automatically without keeping your laptop on.
+
+### 1. Add Telegram secrets in GitHub
+
+Open your GitHub repository in the browser, then go to:
+
+```text
+Settings -> Secrets and variables -> Actions -> New repository secret
+```
+
+Add these two repository secrets:
+
+```text
+TELEGRAM_BOT_TOKEN
+TELEGRAM_CHAT_ID
+```
+
+Use the values from the Telegram setup section above. Do not add these values directly to the workflow file or commit them to the repository.
+
+### 2. Add the GitHub Actions workflow
+
+Create this file:
+
+```text
+.github/workflows/wgzimmer-bot.yml
+```
+
+Use this workflow:
+
+```yaml
+name: WGZimmer Bot
+
+on:
+  schedule:
+    - cron: "0 10,19 * * *" # 12:00 and 21:00 Zurich time during summer
+  workflow_dispatch:
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -r requirements.txt
+
+      - run: python wgzimmer_bot.py --once
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MIN_START_DATE: "2026-09-01"
+          MAX_RENT_CHF: "700"
+          MAX_COMMUTE_MINUTES: "20"
+```
+
+GitHub cron schedules use UTC. The example above runs at `10:00` and `19:00` UTC, which is `12:00` and `21:00` in Zurich during summer time.
+
+### 3. Define your filters
+
+Set these values in the workflow under `env`:
+
+```yaml
+MIN_START_DATE: "2026-09-01"
+MAX_RENT_CHF: "700"
+MAX_COMMUTE_MINUTES: "20"
+```
+
+What each value means:
+
+- `MIN_START_DATE`: earliest move-in date you want, in `YYYY-MM-DD` format.
+- `MAX_RENT_CHF`: maximum monthly rent in CHF.
+- `MAX_COMMUTE_MINUTES`: maximum public transport commute time to Zürich HB.
+
+Example:
+
+```yaml
+MIN_START_DATE: "2026-10-01"
+MAX_RENT_CHF: "900"
+MAX_COMMUTE_MINUTES: "25"
+```
+
+### 4. Run it manually once
+
+After committing the workflow file:
+
+1. Open the repo on GitHub.
+2. Go to **Actions**.
+3. Click **WGZimmer Bot**.
+4. Click **Run workflow**.
+
+If the manual run works, the scheduled runs will happen automatically.
+
 ## Run continuously
 
 ```bash
